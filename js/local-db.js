@@ -39,9 +39,25 @@ export const STORES = [
 ];
 
 let dbPromise = null;
+let outdated = false;
+let upgradeState = null;
+const upgradeListeners = new Set();
+
+function reportUpgrade(state) {
+  upgradeState = state;
+  for (const listener of upgradeListeners) listener(state);
+}
+
+/** Subscribe before boot so a pending upgrade can be explained without aborting it. */
+export function onDbUpgradeState(listener) {
+  upgradeListeners.add(listener);
+  if (upgradeState) listener(upgradeState);
+  return () => upgradeListeners.delete(listener);
+}
 
 /** Open (and upgrade) the local database. Resolves the same connection for all callers. */
 export function openDb() {
+  if (outdated) return Promise.reject(new Error('Reload Invoice Studio to use the updated local database.'));
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -53,19 +69,36 @@ export function openDb() {
         }
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error('IndexedDB upgrade blocked by another tab.'));
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => {
+        // close() lets active transactions finish but starts no new ones.
+        // Never reopen an older schema or replace the user's saved records.
+        outdated = true;
+        db.close();
+        reportUpgrade('outdated');
+      };
+      if (upgradeState === 'blocked') reportUpgrade('resumed');
+      resolve(db);
+    };
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error);
+    };
+    // An IDB request cannot be cancelled. Keep the original request pending
+    // and resume automatically after the last older connection closes.
+    req.onblocked = () => reportUpgrade('blocked');
   });
   return dbPromise;
 }
 
 /** Close the cached connection (used by tests). */
 export async function closeDb() {
-  if (!dbPromise) return;
-  const db = await dbPromise;
-  db.close();
+  const pending = dbPromise;
   dbPromise = null;
+  if (!pending) return;
+  const db = await pending;
+  db.close();
 }
 
 function requestAsPromise(request) {
