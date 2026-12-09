@@ -18,7 +18,7 @@ test('H07: authenticated cold reopen offline uses Cache Storage and private Inde
   await page.evaluate(()=>navigator.serviceWorker.ready);
   await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
   assert.equal(await page.getByText('A new version of NTK Invoice Studio is available.').count(),0,'first install is not an update');
-  const cached=await page.evaluate(async()=>{const cache=await caches.open('ntk-invoice-studio-v2.2.1-personal-r1');return(await cache.keys()).map(r=>new URL(r.url).pathname);});
+  const cached=await page.evaluate(async()=>{const cache=await caches.open('ntk-invoice-studio-v2.2.1-personal-r2');return(await cache.keys()).map(r=>new URL(r.url).pathname);});
   for(const name of ['backup','quota','money','pull','sync-local','merge-policy'])assert.ok(cached.includes(`/js/${name}.js`));
   const cdp=await context.newCDPSession(page);await cdp.send('Network.clearBrowserCache');
   await context.setOffline(true);await page.close();const reopened=await context.newPage();

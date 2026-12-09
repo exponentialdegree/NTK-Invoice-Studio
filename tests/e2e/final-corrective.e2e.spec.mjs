@@ -66,6 +66,6 @@ test('004A Firebase 12.19: authStateReady, persisted cold start and cached offli
   assert.equal(identity.version,'12.19.0'); assert.equal(identity.popup,'function'); await page.reload(); await waitForStudio(page);
   assert.equal(await page.evaluate(()=>window.__ntkStudio.cloud.auth.currentUser.uid),identity.uid);
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;}); await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
-  const paths=await page.evaluate(async()=>{const c=await caches.open('ntk-invoice-studio-v2.2.1-personal-r1');return (await c.keys()).map(r=>new URL(r.url).pathname);}); for(const name of ['app','auth','firestore'])assert.ok(paths.includes(`/vendor/firebase/12.19.0/firebase-${name}.js`)); assert.equal(paths.some(p=>p.includes('12.4.0')),false);
+  const paths=await page.evaluate(async()=>{const c=await caches.open('ntk-invoice-studio-v2.2.1-personal-r2');return (await c.keys()).map(r=>new URL(r.url).pathname);}); for(const name of ['app','auth','firestore'])assert.ok(paths.includes(`/vendor/firebase/12.19.0/firebase-${name}.js`)); assert.equal(paths.some(p=>p.includes('12.4.0')),false);
   await context.setOffline(true); await page.reload(); await page.locator('.sidebar').waitFor(); await shot(page,'004A-sdk-offline-cold-start.png'); assert.deepEqual(page.__consoleErrors,[]); await context.close();
 });
