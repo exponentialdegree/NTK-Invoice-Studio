@@ -1,4 +1,4 @@
-const CACHE = 'ntk-invoice-studio-v2.2.1-personal-r1';
+const CACHE = 'ntk-invoice-studio-v2.2.1-personal-r2';
 // Public dependency graph only. Private responses never enter Cache Storage.
 const CORE = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon.svg',
   '/firebase-config.js', '/js/cloud.js', '/js/local-db.js', '/js/repositories.js', '/js/data-service.js',

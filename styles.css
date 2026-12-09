@@ -92,3 +92,8 @@ label{display:block;font-size:11px;font-weight:800;color:var(--muted);margin-bot
 .template-thumb,.tbar,.tline{display:block}
 #searchResults .btn,#commandList .btn{white-space:normal;text-align:left;min-height:44px}
 @media(max-width:600px){.studio-filters{grid-template-columns:1fr}.page-head{align-items:stretch}.metric-value{font-size:22px}.field-row-3{grid-template-columns:1fr}.document-export{padding:16px!important;font-size:11px!important}.document-export header{flex-wrap:wrap}.template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card{min-width:0}.editor-panel{min-width:0}}
+
+.local-storage-notice{position:relative;z-index:10001;width:min(92vw,620px);margin:1rem auto;padding:1.25rem}
+.local-storage-notice h1{font-size:clamp(1.3rem,4vw,1.8rem);margin:0 0 .5rem}
+.local-storage-notice p{margin:0 0 1rem}
+.local-storage-notice .btn{margin:.25rem .5rem .25rem 0}

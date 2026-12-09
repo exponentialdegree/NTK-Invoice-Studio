@@ -18,6 +18,12 @@ Pinned export libraries are already bundled locally under `vendor/exports/`. Reb
 
 `npm run package:review` creates only `REVIEW_PACKAGES/NTK-Invoice-Studio-TKT-STUDIO-004A-FINAL-CORRECTIVE-review.zip`, with exhaustive SHA-256 manifest and an external archive hash. It does not deploy or promote a master. Verify and clean-extract the candidate inside this project before handing it to independent ChatGPT audit.
 
+## If another tab blocks an update
+
+Save any work in other Invoice Studio tabs or installed-app windows, then close them. Keep the tab showing the instructions open; it will continue automatically once the local database can be updated. Do not clear browser data.
+
+If a running tab says another tab updated Invoice Studio, that old tab stops accepting edits and releases its database connection. Committed records stay on the device. If you were editing an invoice, quotation or other document draft, use **Download draft copy** before reloading. The JSON is a reference for recovering unsaved text manually, not a restorable database backup.
+
 ## Future authorized release
 
 Target only the existing `ntk-invoice-studio`, management account `trotipac@gmail.com`, canonical workspace `ntk-invoice-studio`. `ntk-api-tester` is prohibited. Freshly verify Spark/no billing, current Google-only providers and protected production configuration before any separately authorized deployment. Preserve existing membership/data and take a rollback backup.

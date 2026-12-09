@@ -1,6 +1,7 @@
 import { createStudioUI } from './js/studio-ui.js';
 import { invoiceMoney, currencyExponent, formatMoney, minorDecimal } from './js/money.js';
 import { repos } from './js/repositories.js';
+import { onDbUpgradeState } from './js/local-db.js';
 import * as dataService from './js/data-service.js';
 import { configureSync, syncNow as syncNowEngine, syncStatus as readSyncStatus, readQueue, pendingIntentSummary,
   listConflicts, resolveConflict, purgeOldTombstones } from './js/sync.js';
@@ -44,6 +45,7 @@ let state=blank();let route='landing';let fx={base:'USD',rates:{USD:1,NGN:1530,G
 let uiSyncStatus={pendingCount:0,failingCount:0,conflictCount:0,lastSyncAt:null,lastSyncOutcome:null,lastPullAt:null,mode:'two-way',pullActive:true};
 let syncInProgress=false;
 let profileLoading=false;
+let storageNoticeKind = null;
 
 async function loadLocal(){
   const cfg=await dataService.ensureLocalConfig(state.settings.workspaceId||'ntk-invoice-studio');
@@ -233,7 +235,7 @@ const themeMedia=window.matchMedia?window.matchMedia('(prefers-color-scheme: dar
 function storedTheme(){const v=localStorage.getItem('ntk-theme');return v==='light'||v==='dark'?v:'system'}
 function applyTheme(){const mode=storedTheme()==='system'?(themeMedia?.matches?'dark':'light'):storedTheme();document.documentElement.dataset.theme=mode==='dark'?'dark':''}
 if(themeMedia?.addEventListener)themeMedia.addEventListener('change',()=>{if(storedTheme()==='system')applyTheme()});
-function render(){applyTheme();let html;switch(route){case'landing':html=landing();break;case'signin':html=signin();break;case'access-pending':html=accessPendingPage();break;case'profile':html=profilePage();break;case'quick':html=quickInvoice();break;case'quickquote':html=quickInvoice();break;case'debits':html=studio.page('debits');break;case'fiscal':html=studio.page('fiscal');break;case'banks':html=studio.page('banks');break;case'taxes':html=studio.page('taxes');break;case'dashboard':html=dashboard();break;case'invoices':html=invoicesPage();break;case'quotes':html=quotesPage();break;case'proforma':html=simpleDocs('proforma');break;case'orders':html=simpleDocs('orders');break;case'delivery':html=simpleDocs('delivery');break;case'customers':html=peoplePage('customers');break;case'vendors':html=peoplePage('vendors');break;case'products':html=productsPage();break;case'payments':html=paymentsPage();break;case'receipts':html=receiptsPage();break;case'credits':html=creditsPage();break;case'expenses':html=expensesPage();break;case'recurring':html=recurringPage();break;case'reports':html=reportsPage();break;case'currency':html=currencyPage(!cloud.user);break;case'vault':html=vaultPage();break;case'templates':html=templatesPage();break;case'settings':html=settingsPage();break;case'more':html=studio.page('more');break;case'team':html=teamPage();break;case'backup':html=backupPage().replace('id="rotationList"','id="rotationList"').replace('</main>','<button class="btn" data-studio="selectiveBackup">Selective backup</button></main>');setTimeout(()=>renderRotationList(),0);break;default:html=landing()}$('#app').innerHTML=html;bind()}
+function render(){if (storageNoticeKind) return;applyTheme();let html;switch(route){case'landing':html=landing();break;case'signin':html=signin();break;case'access-pending':html=accessPendingPage();break;case'profile':html=profilePage();break;case'quick':html=quickInvoice();break;case'quickquote':html=quickInvoice();break;case'debits':html=studio.page('debits');break;case'fiscal':html=studio.page('fiscal');break;case'banks':html=studio.page('banks');break;case'taxes':html=studio.page('taxes');break;case'dashboard':html=dashboard();break;case'invoices':html=invoicesPage();break;case'quotes':html=quotesPage();break;case'proforma':html=simpleDocs('proforma');break;case'orders':html=simpleDocs('orders');break;case'delivery':html=simpleDocs('delivery');break;case'customers':html=peoplePage('customers');break;case'vendors':html=peoplePage('vendors');break;case'products':html=productsPage();break;case'payments':html=paymentsPage();break;case'receipts':html=receiptsPage();break;case'credits':html=creditsPage();break;case'expenses':html=expensesPage();break;case'recurring':html=recurringPage();break;case'reports':html=reportsPage();break;case'currency':html=currencyPage(!cloud.user);break;case'vault':html=vaultPage();break;case'templates':html=templatesPage();break;case'settings':html=settingsPage();break;case'more':html=studio.page('more');break;case'team':html=teamPage();break;case'backup':html=backupPage().replace('id="rotationList"','id="rotationList"').replace('</main>','<button class="btn" data-studio="selectiveBackup">Selective backup</button></main>');setTimeout(()=>renderRotationList(),0);break;default:html=landing()}$('#app').innerHTML=html;bind()}
 
 let guestSaveTimer=null;
 function updateEditorFromDOM(){studio.updateEditor()}
@@ -254,7 +256,7 @@ modal('Restore Preview','<p class="muted small">'+esc(check.summary)+'</p>'+errH
 }catch(err){window.__restorePayload=null;toast('That file is not a valid NTK Invoice Studio backup.')}finally{e.target.value=''}});studio.bind();}
 function updateFxUI(){const from=$('[name=fxFrom]')?.value,to=$('[name=fxTo]')?.value,amount=Number($('[name=fxAmount]')?.value||0);if(from&&to){const result=convert(amount,from,to);const out=$('[name=fxResult]');if(out)out.value=result.toLocaleString(undefined,{maximumFractionDigits:4});if($('#fxRateText'))$('#fxRateText').textContent=`1 ${from} = ${convert(1,from,to).toLocaleString(undefined,{maximumFractionDigits:6})} ${to}`};const target=Number($('[name=targetNGN]')?.value||0),cur=$('[name=targetCurrency]')?.value||'USD',adj=Number($('[name=targetAdjustment]')?.value||0),round=Number($('[name=targetRound]')?.value||1)||1;let val=convert(target,'NGN',cur)*(1+adj/100);val=Math.ceil(val/round)*round;if($('#targetResult'))$('#targetResult').textContent=fmt(val,cur)}
 
-window.addEventListener('online',async()=>{if(cloud.ready&&cloud.user){try{cloud.access=await refreshAccessCloud(wid());if(cloud.access.status==='active'){refreshTeamData().catch(()=>{})}else{route='access-pending';await refreshTeamData().catch(() => {})}}catch(e){console.warn('[studio] reconnect verification failed:',e)}}render();});window.addEventListener('offline',render);window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();studio.palette()}});
+window.addEventListener('online',async()=>{if(storageNoticeKind)return;if(cloud.ready&&cloud.user){try{cloud.access=await refreshAccessCloud(wid());if(cloud.access.status==='active'){refreshTeamData().catch(()=>{})}else{route='access-pending';await refreshTeamData().catch(() => {})}}catch(e){console.warn('[studio] reconnect verification failed:',e)}}render();});window.addEventListener('offline',render);window.addEventListener('keydown',e=>{if(storageNoticeKind)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();studio.palette()}});
 // 002C §8: service worker + update-available experience — never trap a session
 // on old assets; the SW cache id embeds the release version (see sw.js).
 if('serviceWorker'in navigator){
@@ -273,10 +275,11 @@ if('serviceWorker'in navigator){
   }).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) {hadController=true;return;}
-    if (window.__ntkReloadPromptShown) return;
+    if (storageNoticeKind || window.__ntkReloadPromptShown) return;
     window.__ntkReloadPromptShown = true;
     setTimeout(() => {
       try {
+        if (storageNoticeKind) return;
         const root = document.getElementById('toast-root');
         if (!root) return;
         const bar = document.createElement('div');
@@ -293,7 +296,75 @@ if('serviceWorker'in navigator){
   });
 }
 studio=createStudioUI({state:()=>state,cloud,navigation:nav,shell,pageHead,field,selectField,modal,toast,go,render,bind,save:()=>saveLocal(false),reload:reloadStateFromLocal,reopenPeriod:(id,reason)=>reopenFiscalPeriod(wid(),id,reason)});
-await loadLocal();render();firebaseInit().catch(()=>{});
+function showStorageNotice(kind) {
+  const app = $('#app');
+  let notice = $('#local-storage-notice');
+  if (kind === 'resumed') return;
+  if (storageNoticeKind === 'outdated') return;
+  storageNoticeKind = kind;
+  // Leave the editor and any entered form values intact behind the notice.
+  const editorOpen = Boolean($('#docForm')) || route === 'quick' || route === 'quickquote';
+  const details = kind === 'blocked'
+    ? ['Close older Invoice Studio tabs', 'Another tab is using an older version of your local data. Save any work there, then close that tab or app window. Leave this page open. Invoice Studio will continue automatically when it can update.']
+    : kind === 'outdated'
+    ? ['Invoice Studio was updated in another tab', 'Saved records stay on this device. This tab can no longer save changes. If you were editing a draft, download a copy of what is on screen before reloading.']
+    : ['Invoice Studio could not open local storage', 'Your saved records have not been reset. Check that this browser allows site storage, close other Studio windows, then reload. Do not clear website data.'];
+  if (!notice) {
+    notice = document.createElement('section');
+    notice.id = 'local-storage-notice';
+    notice.className = 'local-storage-notice card';
+    notice.setAttribute('role', 'region');
+    notice.setAttribute('aria-labelledby', 'local-storage-title');
+    app.before(notice);
+  }
+  applyTheme();
+  app.inert = true;
+  $('#toast-root').inert = true;
+  const title = document.createElement('h1');
+  title.id = 'local-storage-title';
+  title.tabIndex = -1;
+  title.textContent = details[0];
+  const message = document.createElement('p');
+  message.setAttribute('role', 'status');
+  message.textContent = details[1];
+  notice.replaceChildren(title, message);
+  if (kind === 'outdated' && editorOpen) {
+    const recovery = document.createElement('button');
+    recovery.className = 'btn';
+    recovery.textContent = 'Download draft copy';
+    recovery.onclick = () => {
+      // Capture the DOM too: changes may still be inside the autosave window.
+      const draftFields = [...app.querySelectorAll('#docForm input, #docForm select, #docForm textarea, [name^="guest"], #guestItems [data-gfield]')]
+        .map((field) => ({ field: field.name || field.dataset.gfield || field.id, value: field.value }));
+      const draft = route === 'quick' || route === 'quickquote' ? state._guest : state._editingInvoice;
+      download('Invoice-Studio-Draft-Recovery.json', JSON.stringify({ kind: 'manual-draft-copy', draft, draftFields }, null, 2), 'application/json');
+    };
+    notice.append(recovery);
+  }
+  if (kind !== 'blocked') {
+    const reload = document.createElement('button');
+    reload.className = 'btn primary';
+    reload.textContent = 'Reload Invoice Studio';
+    reload.onclick = () => location.reload();
+    notice.append(reload);
+  }
+  title.focus();
+}
+onDbUpgradeState(showStorageNotice);
+try {
+  await loadLocal();
+  if (storageNoticeKind !== 'outdated') {
+    storageNoticeKind = null;
+    $('#app').inert = false;
+    $('#toast-root').inert = false;
+    $('#local-storage-notice')?.remove();
+    render();
+    firebaseInit().catch(()=>{});
+  }
+} catch (error) {
+  console.warn('[studio] Could not open local storage:', error);
+  if (storageNoticeKind !== 'outdated') showStorageNotice('failed');
+}
 // Automated-QA hook — only exists when the Firebase Emulator Suite is active
 // (localStorage ntk-use-emulators=1 or ?emulators in the URL). Never present
 // in production builds, where the real Google popup flow is the only path.
